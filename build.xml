@@ -1,0 +1,149 @@
+<project name="Analyse_des_algorithmes_de_tris" default="run" basedir=".">
+    <property name="app.name" value="Random_Generator"/>
+    <property name="app.version" value="0.1"/>
+    <property name="app.fullname" value="${app.name}-${app.version}"/>
+    <property name="docs.home" value="${basedir}/docs"/>
+    <property name="dist.home" value="${basedir}/dist"/>
+    <property name="src.home" value="${basedir}/src"/>
+    <property name="experimentations.home" value="${basedir}/experimentations"/>
+    <property name="build.home" value="${basedir}/build"/>
+    <property name="lib.home" value="${basedir}/lib"/>
+    <!-- /<property name="python" value="src/model/python"/> -->
+    <property name="javac.encoding" value="UTF-8"/>
+
+    <tstamp>
+        <!-- Formatage de la date et de l'heure actuelles -->
+        <format property="current.date" pattern="yyyy-MM-dd"/>
+        <format property="current.time" pattern="HH-mm-ss"/>
+    </tstamp>
+
+    <target name="create_stats_directory" unless="stats.directory.created">
+        <!-- Créer le répertoire stats dans le répertoire 'experimentations' -->
+        <mkdir dir="${experimentations.home}/stats_${current.date}_${current.time}"/>
+        <!-- Extraire le nom du répertoire et le stocker dans une propriété -->
+        <basename property="stats.directory.name" file="${experimentations.home}/stats_${current.date}_${current.time}"/>
+        <property name="stats.directory.created" value="true"/>
+    </target>
+
+    <!-- Compile options -->
+    <property name="compile.debug" value="true"/>
+    <property name="compile.deprecation" value="false"/>
+    <property name="compile.optimize" value="true"/>
+
+    <!-- Only clean and compile -->
+    <target name="all" depends="clean,compile" description="Clean build and dist directories, then compile"/>
+
+    <!-- Clean target -->
+    <target name="clean" description="Delete old build and dist directories">
+        <delete dir="${build.home}"/>
+        <delete dir="${dist.home}"/>
+        <delete file="${experimentations.home}/stats.csv"/>
+    </target>
+
+    <!-- Prepare target -->
+    <target name="prepare">
+        <mkdir dir="${build.home}"/>
+        <mkdir dir="${dist.home}"/>
+        <mkdir dir="${lib.home}"/>
+    </target>
+
+    <path id="classpath">
+    <fileset dir="${lib.home}">
+        <include name="**/*.jar"/>
+    </fileset>
+    </path>
+
+    <!-- Compile target -->
+    <target name="compile" depends="prepare" description="Compile Java sources">
+        <javac srcdir="${src.home}" destdir="${build.home}" debug="${compile.debug}" deprecation="${compile.deprecation}" optimize="${compile.optimize}" includeantruntime="false" encoding="${javac.encoding}">
+             <classpath>
+                <pathelement path="${lib.home}/hamcrest-core-1.3.jar"/>
+                <pathelement path="${lib.home}/junit-4.13.2.jar"/>
+            </classpath>
+        </javac>
+        <!-- Copy application resources -->
+        <copy todir="${build.home}">
+            <fileset dir="${src.home}" excludes="**/*.java"/>
+        </copy>
+    </target>
+
+    <!-- Run Test Target -->
+    <target name="run_tests" depends="compile" description="Run the tests">
+        <mkdir dir="${build.home}/test-reports"/>
+        <junit printsummary="yes" haltonfailure="no" showoutput="yes">
+            <classpath>
+                <pathelement location="${build.home}"/>
+                <fileset dir="${lib.home}">
+                    <include name="**/*.jar"/>
+                </fileset>
+            </classpath>
+            <batchtest fork="yes" todir="${build.home}/test-reports">
+                <fileset dir="${src.home}">
+                    <include name="**/*Test*.java"/>
+                </fileset>
+            </batchtest>
+        </junit>
+    </target>
+
+    
+    <!-- Javadoc generation -->
+    <target name="javadoc" depends="compile" description="Create JavaDoc API documentation">
+        <mkdir dir="${dist.home}/docs/api"/>
+        <javadoc sourcepath="${src.home}" destdir="${dist.home}/docs/api" packagenames="*">
+            <classpath>
+                <fileset dir="${lib.home}">
+                    <include name="**/*.jar"/>
+                </fileset>
+            </classpath>
+        </javadoc>
+    </target>
+
+    <!-- Dist target -->
+    <target name="dist" depends="clean,compile,javadoc" description="Create binary distribution">
+        <!-- Create application JAR file -->
+        <copy todir="${dist.home}/lib">
+            <fileset dir="${lib.home}"/>
+        </copy>
+        <jar jarfile="${dist.home}/${app.fullname}.jar" basedir="${build.home}">
+            <manifest>
+                <attribute name="Main-Class" value="model.experimentations.generation"/>
+            </manifest>
+
+        </jar>
+    </target>
+
+ 
+
+    
+    <target name="run_bash" depends="dist,create_stats_directory">
+        <exec executable="bash" failonerror="true">
+            <arg line="${experimentations.home}/generation.sh ${build.home} ${stats.directory.name}"/>
+        </exec>
+    </target>
+
+    <target name="run_experimentations" depends="run_bash">
+        <exec executable="python3" failonerror="true">
+            <arg line="${experimentations.home}/txtToCsv.py ${stats.directory.name}"/>
+        </exec>
+    </target>
+
+
+    <!-- Run the Interface GUI -->
+    <target name="run_gui" depends="dist">
+    <java classname="view.GUIAlgorithm" fork="true">
+        <classpath>
+            <path refid="classpath"/>
+            <path location="${dist.home}/${app.fullname}.jar"/>
+        </classpath>
+    </java>
+    </target>
+
+    <!-- Run target of experimentations-->
+    <target name="run_graph" depends="">
+        <exec executable="python3" failonerror="true">
+            <arg line="${experimentations.home}/Graphe.py ${experimentations.home}"/>
+            
+        </exec>
+    </target>
+
+</project>
